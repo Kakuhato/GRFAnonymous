@@ -17,6 +17,21 @@ class _TabPageState extends State<TabPage> with AutomaticKeepAliveClientMixin {
   late List<String> titles;
   late List<Widget> icons;
   late List<Widget> activeIcons;
+  final _hasUnreadMessages = ValueNotifier<bool>(false);
+
+  Widget _messageIcon(String asset, double size) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: _hasUnreadMessages,
+      child: Image.asset(asset, width: size, height: size),
+      builder: (context, hasUnread, icon) => Badge(
+        isLabelVisible: hasUnread,
+        smallSize: 8,
+        backgroundColor: Colors.red,
+        alignment: Alignment.topRight,
+        child: icon,
+      ),
+    );
+  }
 
   void initTableData() {
     pages = [
@@ -24,7 +39,7 @@ class _TabPageState extends State<TabPage> with AutomaticKeepAliveClientMixin {
         key: homeScaffoldKey,
       ),
       FollowPage(),
-      MessagePage(),
+      MessagePage(onUnreadChanged: (value) => _hasUnreadMessages.value = value),
       MyPage(),
     ];
     titles = [
@@ -45,11 +60,7 @@ class _TabPageState extends State<TabPage> with AutomaticKeepAliveClientMixin {
         width: iconSize,
         height: iconSize,
       ),
-      Image.asset(
-        "assets/barItem/messageUnSelected.png",
-        width: iconSize,
-        height: iconSize,
-      ),
+      _messageIcon("assets/barItem/messageUnSelected.png", iconSize),
       Image.asset(
         "assets/barItem/myPageUnSelected.png",
         width: iconSize,
@@ -68,11 +79,7 @@ class _TabPageState extends State<TabPage> with AutomaticKeepAliveClientMixin {
         width: iconSize,
         height: iconSize,
       ),
-      Image.asset(
-        "assets/barItem/messageSelected.png",
-        width: iconSize,
-        height: iconSize,
-      ),
+      _messageIcon("assets/barItem/messageSelected.png", iconSize),
       Image.asset(
         "assets/barItem/myPageSelected.png",
         width: iconSize,
@@ -85,6 +92,12 @@ class _TabPageState extends State<TabPage> with AutomaticKeepAliveClientMixin {
   void initState() {
     super.initState();
     initTableData();
+  }
+
+  @override
+  void dispose() {
+    _hasUnreadMessages.dispose();
+    super.dispose();
   }
 
   @override

@@ -22,7 +22,9 @@ import '../utils/routeUtil.dart';
 import 'widgets/comment_thread_sheet.dart';
 
 class MessagePage extends StatefulWidget {
-  const MessagePage({super.key});
+  const MessagePage({super.key, this.onUnreadChanged});
+
+  final ValueChanged<bool>? onUnreadChanged;
 
   @override
   State createState() => _MessagePageState();
@@ -77,8 +79,19 @@ class _MessagePageState extends State<MessagePage>
       return results.every((success) => success) ? IndicatorResult.success : IndicatorResult.fail;
     } finally {
       _refreshFuture = null;
-      if (mounted) setState(() {});
+      _updateNotificationState();
     }
+  }
+
+  void _updateNotificationState() {
+    if (!mounted) return;
+    setState(() {});
+    widget.onUnreadChanged?.call(
+      replyNotificationRequest.unread > 0 ||
+      likeNotificationRequest.unread > 0 ||
+      followNotificationRequest.unread > 0 ||
+      infoNotificationRequest.unread > 0,
+    );
   }
 
   _clearAll() {
@@ -98,7 +111,7 @@ class _MessagePageState extends State<MessagePage>
     likeNotificationRequest.unread = 0;
     followNotificationRequest.unread = 0;
     infoNotificationRequest.unread = 0;
-    setState(() {});
+    _updateNotificationState();
   }
 
   @override
@@ -250,7 +263,7 @@ class _MessagePageState extends State<MessagePage>
           if (mounted) RequestFailure.notify(error);
           return IndicatorResult.fail;
         } finally {
-          if (mounted) setState(() {});
+          _updateNotificationState();
         }
       } : null,
       childBuilder: (context, physics) => ListView.builder(

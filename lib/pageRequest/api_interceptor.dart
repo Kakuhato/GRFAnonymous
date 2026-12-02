@@ -54,8 +54,7 @@ class ApiInterceptor extends Interceptor {
       handler.reject(_error(response, const RequestFailure(FailureKind.unauthorized, '登录已过期，请重新登录')));
       return;
     }
-    final signIn = response.requestOptions.path == '/community/task/sign_in' ||
-        response.requestOptions.path == '/community/task/get_current_sign_in_status';
+    final signIn = response.requestOptions.uri.path == '/community/task/common_sign_in';
     if (code != '0' && !(signIn && code == '30010')) {
       final message = body['Message']?.toString();
       handler.reject(_error(response, RequestFailure(

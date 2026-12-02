@@ -1,4 +1,5 @@
 import 'request_failure.dart';
+import 'sign_in_record.dart';
 import 'package:grfanonymous/pageRequest/requestUtils.dart';
 import 'package:dio/dio.dart';
 import 'package:oktoast/oktoast.dart';
@@ -20,55 +21,34 @@ class LikeAndFollow {
     }
   });
 
-  Future<void> getSignInStatus() async {
-    final revision = _signInRevision;
-    final response = await DioInstance.instance().get(
-      path: '/community/task/get_current_sign_in_status',
-    );
-    // 签到成功前发出的状态请求不能用旧响应覆盖新状态。
-    if (revision != _signInRevision) return;
-    final body = response.data;
-    if (body is! Map) {
-      showToast('签到信息请求错误');
-      return;
-    }
-    if (body['Code'] == 30010) {
-      isSignIn = true;
-      return;
-    }
-    final data = body['data'];
-    if (body['Code'] == 0 && data is Map) {
-      final value = data['has_sign_in'];
-      if (value == true || value == 1 || value == '1') {
-        isSignIn = true;
-        return;
-      }
-      if (value == false || value == 0 || value == '0') {
-        isSignIn = false;
-        return;
-      }
-    }
-    showToast(body['Message']?.toString() ?? '签到信息请求错误');
+  Future<SignInRecord> getSignInRecord() async {
+    final revision = ++_signInRevision;
+    final record = await SignInRecord.load();
+    if (revision == _signInRevision) isSignIn = record.todaySigned;
+    return record;
   }
 
-  Future<bool> doSignIn() async {
+  Future<SignInRecord> doSignIn(SignInRecord current) async {
+    if (current.todaySigned || isSignIn) {
+      showToast('今日已经签到');
+      return getSignInRecord();
+    }
     final response = await DioInstance.instance().post(
-      path: '/community/task/sign_in',
+      path: 'https://gf2-bbs-api.exiliumgf.com/community/task/common_sign_in',
+      data: <String, dynamic>{},
     );
     final body = response.data;
-    if (body is! Map) {
-      showToast('签到失败，请重试');
-      return false;
-    }
-    if (body['Code'] == 0 || body['Code'] == 30010) {
-      _signInRevision++;
+    if ('${body['Code']}' == '30010') {
       isSignIn = true;
-      showToast(body['Code'] == 0 ? '签到成功' : '今日已签到');
-      return true;
+      showToast('今日已经签到');
+      return getSignInRecord();
     }
-    final message = body['Message']?.toString();
-    showToast(message == null || message.isEmpty ? '签到失败，请重试' : message);
-    return false;
+    final record = SignInRecord.fromData(body['data'], fallbackDate: current.serverDate);
+    _signInRevision++;
+    isSignIn = record.todaySigned;
+    showToast(body['data']['normal_success'] == true ? '签到成功' :
+        record.todaySigned ? '今日已经签到' : '本次未签到');
+    return record;
   }
 
   Future<bool> follow(int userID) => runRequestAction('follow:$userID', () async {

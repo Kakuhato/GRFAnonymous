@@ -9,6 +9,7 @@ import 'package:grfanonymous/pageRequest/requestUtils.dart';
 import 'package:grfanonymous/pageRequest/likeAndFollow.dart';
 import 'package:grfanonymous/pages/shopPage.dart';
 import 'search_page.dart';
+import 'sign_in_page.dart';
 import 'game_data_page.dart';
 import 'theme_detail_page.dart';
 import 'package:grfanonymous/pages/webViewPage.dart';
@@ -30,7 +31,7 @@ class HomePageState extends State<HomePage> {
   final LikeAndFollow likeAndFollow = LikeAndFollow();
   bool _hasLoaded = false;
   Object? _initialError;
-  bool _isSigningIn = false;
+  bool _isOpeningSignIn = false;
   bool _isFeedBusy = false;
   bool _isSwitchingCategory = false;
   bool _isOpeningBanner = false;
@@ -56,7 +57,7 @@ class HomePageState extends State<HomePage> {
           catch (error) { if (mounted) RequestFailure.notify(error); }
         }(),
         () async {
-          try { await likeAndFollow.getSignInStatus(); }
+          try { await likeAndFollow.getSignInRecord(); }
           catch (error) { if (mounted) RequestFailure.notify(error); }
         }(),
       ]);
@@ -147,21 +148,17 @@ class HomePageState extends State<HomePage> {
     }
   }
 
-  Future<void> _signIn() async {
-    if (likeAndFollow.isSignIn) {
-      showToast('今日已签到');
-      return;
-    }
-    if (_isSigningIn) return;
-    setState(() => _isSigningIn = true);
+  Future<void> _openSignIn() async {
+    if (_isOpeningSignIn) return;
+    _isOpeningSignIn = true;
     try {
-      final signedIn = await likeAndFollow.doSignIn();
-      if (!mounted) return;
-      if (signedIn) setState(() {});
-    } catch (error) {
-      if (mounted) RequestFailure.notify(error);
+      await RouteUtils.push(context, SignInPage(
+        loadRecord: likeAndFollow.getSignInRecord,
+        signIn: likeAndFollow.doSignIn,
+      ));
     } finally {
-      if (mounted) setState(() => _isSigningIn = false);
+      _isOpeningSignIn = false;
+      if (mounted) setState(() {});
     }
   }
 
@@ -231,10 +228,9 @@ class HomePageState extends State<HomePage> {
           context, WebViewPage(topicId: topicId.toString()),
         ),
         isSignedIn: likeAndFollow.isSignIn,
-        isSigningIn: _isSigningIn,
         onRefresh: refreshData,
         onLoad: loadData,
-        onSignIn: _signIn,
+        onSignIn: _openSignIn,
         onShop: () => RouteUtils.push(context, const ShopPage()),
         onGameData: () => RouteUtils.push(context, const GameDataPage()),
         onOpenTheme: (id, name) => RouteUtils.push(context, ThemeDetailPage(themeId: id, name: name)),
